@@ -5,6 +5,7 @@ import morgan from 'morgan';
 import { pool } from './db/pool.js';
 import authRoutes from './routes/authRoutes.js';
 import readingsRoutes from './routes/readingsRoutes.js';
+import reportsRoutes from './routes/reportsRoutes.js';
 
 export function createApp({ db = pool } = {}) {
   const app = express();
@@ -40,6 +41,7 @@ export function createApp({ db = pool } = {}) {
 
   app.use('/api/auth', authRoutes);
   app.use('/api/readings', readingsRoutes);
+  app.use('/api/reports', reportsRoutes);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Route not found.' });
