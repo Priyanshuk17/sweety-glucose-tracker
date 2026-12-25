@@ -19,6 +19,7 @@ export async function processDailyReminders(db, targetDate = getTodayDateString(
      LEFT JOIN readings r
        ON r.user_id = u.id
        AND r.reading_date = $1
+     WHERE u.role = 'patient'
      GROUP BY u.id, u.name, u.email
      HAVING COUNT(r.id) < $2
      ORDER BY u.id ASC`,

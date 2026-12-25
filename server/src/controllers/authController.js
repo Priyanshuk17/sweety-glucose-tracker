@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt';
 import { signToken } from '../utils/jwt.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ALLOWED_ROLES = ['patient', 'doctor'];
 const SALT_ROUNDS = 10;
 
 function serializeUser(row) {
@@ -9,6 +10,7 @@ function serializeUser(row) {
     id: row.id,
     name: row.name,
     email: row.email,
+    role: row.role || 'patient',
     createdAt: row.created_at,
   };
 }
@@ -18,6 +20,10 @@ export async function register(req, res) {
   const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
   const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const role =
+    typeof req.body?.role === 'string' && req.body.role.trim()
+      ? req.body.role.trim().toLowerCase()
+      : 'patient';
 
   if (!name) {
     res.status(400).json({ error: 'Please enter your name.' });
@@ -31,15 +37,19 @@ export async function register(req, res) {
     res.status(400).json({ error: 'Password must be at least 6 characters long.' });
     return;
   }
+  if (!ALLOWED_ROLES.includes(role)) {
+    res.status(400).json({ error: 'Invalid account role. Choose patient or doctor.' });
+    return;
+  }
 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
   try {
     const result = await db.query(
-      `INSERT INTO users (name, email, password_hash)
-       VALUES ($1, $2, $3)
-       RETURNING id, name, email, created_at`,
-      [name, email, passwordHash]
+      `INSERT INTO users (name, email, password_hash, role)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, name, email, role, created_at`,
+      [name, email, passwordHash, role]
     );
 
     const user = serializeUser(result.rows[0]);
@@ -66,7 +76,7 @@ export async function login(req, res) {
   }
 
   const result = await db.query(
-    `SELECT id, name, email, password_hash, created_at
+    `SELECT id, name, email, role, password_hash, created_at
      FROM users
      WHERE email = $1`,
     [email]
@@ -93,7 +103,7 @@ export async function login(req, res) {
 export async function getMe(req, res) {
   const db = req.app.locals.db;
   const result = await db.query(
-    `SELECT id, name, email, created_at
+    `SELECT id, name, email, role, created_at
      FROM users
      WHERE id = $1`,
     [req.user.id]

@@ -10,11 +10,12 @@ export function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState('patient');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={user.role === 'doctor' ? '/doctor' : '/'} replace />;
   }
 
   async function handleSubmit(event) {
@@ -36,8 +37,13 @@ export function RegisterPage() {
 
     setSubmitting(true);
     try {
-      await register({ name: name.trim(), email: email.trim(), password });
-      navigate('/', { replace: true });
+      const createdUser = await register({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+        role,
+      });
+      navigate(createdUser.role === 'doctor' ? '/doctor' : '/', { replace: true });
     } catch (err) {
       setError(err.message || 'Unable to create account. Please try again.');
     } finally {
@@ -109,6 +115,21 @@ export function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
+          </div>
+
+          <div className="field">
+            <label htmlFor="register-role" className="field-label">
+              Account type
+            </label>
+            <select
+              id="register-role"
+              className="field-select"
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+            >
+              <option value="patient">Patient (track my readings)</option>
+              <option value="doctor">Doctor (view assigned patients)</option>
+            </select>
           </div>
 
           <button type="submit" className="btn btn-primary" disabled={submitting}>

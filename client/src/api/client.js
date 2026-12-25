@@ -94,3 +94,31 @@ export const reportsApi = {
     return request(`/reports${qs}`);
   },
 };
+
+export const doctorApi = {
+  listPatients() {
+    return request('/doctor/patients');
+  },
+  assignPatient(email) {
+    return request('/doctor/patients', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  },
+  getPatientReports(patientId, date) {
+    const qs = date ? `?date=${encodeURIComponent(date)}` : '';
+    return request(`/doctor/patients/${patientId}/reports${qs}`);
+  },
+};
+
+export const remindersApi = {
+  list() {
+    return request('/reminders');
+  },
+  run(date) {
+    return request('/reminders/run', {
+      method: 'POST',
+      body: JSON.stringify(date ? { date } : {}),
+    });
+  },
+};

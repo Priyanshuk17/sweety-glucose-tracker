@@ -16,6 +16,12 @@ const DEMO_USER = {
   password: process.env.DEMO_USER_PASSWORD || 'Sweety123!',
 };
 
+const DEMO_DOCTOR = {
+  name: 'Dr. Mehta',
+  email: 'doctor@sweety.app',
+  password: process.env.DEMO_DOCTOR_PASSWORD || 'Doctor123!',
+};
+
 function generateRealisticValue(dayIndex, slotIndex) {
   // Deterministic wave so repeated seeds produce consistent, readable charts
   const baseBySlot = [98, 146, 138, 142];
@@ -72,17 +78,35 @@ function buildSampleReadings(todayStr) {
 async function seed() {
   const todayStr = getTodayDateString(new Date());
   const passwordHash = await bcrypt.hash(DEMO_USER.password, 10);
+  const doctorHash = await bcrypt.hash(DEMO_DOCTOR.password, 10);
 
   try {
     const userResult = await pool.query(
-      `INSERT INTO users (name, email, password_hash)
-       VALUES ($1, $2, $3)
+      `INSERT INTO users (name, email, password_hash, role)
+       VALUES ($1, $2, $3, 'patient')
        ON CONFLICT (email)
-       DO UPDATE SET name = EXCLUDED.name
+       DO UPDATE SET name = EXCLUDED.name, role = 'patient'
        RETURNING id, email`,
       [DEMO_USER.name, DEMO_USER.email.toLowerCase(), passwordHash]
     );
     const user = userResult.rows[0];
+
+    const doctorResult = await pool.query(
+      `INSERT INTO users (name, email, password_hash, role)
+       VALUES ($1, $2, $3, 'doctor')
+       ON CONFLICT (email)
+       DO UPDATE SET name = EXCLUDED.name, role = 'doctor'
+       RETURNING id, email`,
+      [DEMO_DOCTOR.name, DEMO_DOCTOR.email.toLowerCase(), doctorHash]
+    );
+    const doctor = doctorResult.rows[0];
+
+    await pool.query(
+      `INSERT INTO doctor_patients (doctor_id, patient_id)
+       VALUES ($1, $2)
+       ON CONFLICT (doctor_id, patient_id) DO NOTHING`,
+      [doctor.id, user.id]
+    );
 
     const sampleReadings = buildSampleReadings(todayStr);
     let insertedCount = 0;
@@ -98,7 +122,7 @@ async function seed() {
     }
 
     console.log(
-      `Seed complete for ${user.email} (${formatLocalDate(new Date())}): ${insertedCount} new readings added (${sampleReadings.length} total template rows).`
+      `Seed complete for ${user.email} (${formatLocalDate(new Date())}): ${insertedCount} new readings added (${sampleReadings.length} total template rows). Assigned to ${doctor.email}.`
     );
   } finally {
     await pool.end();

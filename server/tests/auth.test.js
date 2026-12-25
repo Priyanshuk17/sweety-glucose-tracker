@@ -11,7 +11,7 @@ function createFakeAuthDb() {
     users,
     async query(sql, params = []) {
       if (sql.includes('INSERT INTO users')) {
-        const [name, email, passwordHash] = params;
+        const [name, email, passwordHash, role = 'patient'] = params;
         if (users.some((u) => u.email === email)) {
           const error = new Error('duplicate key value violates unique constraint');
           error.code = '23505';
@@ -21,6 +21,7 @@ function createFakeAuthDb() {
           id: nextId++,
           name,
           email,
+          role,
           password_hash: passwordHash,
           created_at: new Date('2026-12-01T00:00:00Z').toISOString(),
         };
@@ -31,6 +32,7 @@ function createFakeAuthDb() {
               id: user.id,
               name: user.name,
               email: user.email,
+              role: user.role,
               created_at: user.created_at,
             },
           ],
