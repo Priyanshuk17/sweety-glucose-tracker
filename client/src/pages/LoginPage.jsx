@@ -13,7 +13,7 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={user.role === 'doctor' ? '/doctor' : '/'} replace />;
   }
 
   async function handleSubmit(event) {
@@ -27,8 +27,8 @@ export function LoginPage() {
 
     setSubmitting(true);
     try {
-      await login({ email: email.trim(), password });
-      navigate('/', { replace: true });
+      const loggedInUser = await login({ email: email.trim(), password });
+      navigate(loggedInUser.role === 'doctor' ? '/doctor' : '/', { replace: true });
     } catch (err) {
       setError(err.message || 'Unable to log in. Please try again.');
     } finally {
@@ -93,8 +93,12 @@ export function LoginPage() {
         </form>
 
         <div className="demo-box">
-          <strong>Seeded demo account:</strong> <code>demo@sweety.app</code> /{' '}
-          <code>Sweety123!</code>
+          <div>
+            <strong>Patient demo:</strong> <code>demo@sweety.app</code> / <code>Sweety123!</code>
+          </div>
+          <div style={{ marginTop: '0.25rem' }}>
+            <strong>Doctor demo:</strong> <code>doctor@sweety.app</code> / <code>Doctor123!</code>
+          </div>
         </div>
 
         <p className="auth-footer">

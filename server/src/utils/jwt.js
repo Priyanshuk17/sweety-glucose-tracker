@@ -14,6 +14,7 @@ export function signToken(user) {
       sub: String(user.id),
       email: user.email,
       name: user.name,
+      role: user.role || 'patient',
     },
     getJwtSecret(),
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }

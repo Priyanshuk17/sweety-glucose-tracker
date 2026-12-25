@@ -3,8 +3,12 @@ CREATE TABLE IF NOT EXISTS users (
   name VARCHAR(120) NOT NULL,
   email VARCHAR(255) NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
+  role VARCHAR(20) NOT NULL DEFAULT 'patient' CHECK (role IN ('patient', 'doctor')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS role VARCHAR(20) NOT NULL DEFAULT 'patient';
 
 CREATE TABLE IF NOT EXISTS readings (
   id SERIAL PRIMARY KEY,
@@ -30,4 +34,11 @@ CREATE TABLE IF NOT EXISTS reminder_logs (
   message TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT unique_reminder_user_date UNIQUE (user_id, reminder_date)
+);
+
+CREATE TABLE IF NOT EXISTS doctor_patients (
+  doctor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  patient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (doctor_id, patient_id)
 );

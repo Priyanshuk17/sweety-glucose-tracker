@@ -19,9 +19,24 @@ export function requireAuth(req, res, next) {
       id: Number(payload.sub),
       email: payload.email,
       name: payload.name,
+      role: payload.role || 'patient',
     };
     next();
   } catch {
     res.status(401).json({ error: 'Your session has expired. Please log in again.' });
   }
+}
+
+export function requireRole(...allowedRoles) {
+  return (req, res, next) => {
+    if (!req.user) {
+      res.status(401).json({ error: 'Authentication required. Please log in.' });
+      return;
+    }
+    if (!allowedRoles.includes(req.user.role)) {
+      res.status(403).json({ error: 'You do not have permission to access this resource.' });
+      return;
+    }
+    next();
+  };
 }
