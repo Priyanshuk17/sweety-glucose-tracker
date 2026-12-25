@@ -2,9 +2,12 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import { pool } from './db/pool.js';
+import authRoutes from './routes/authRoutes.js';
 
-export function createApp() {
+export function createApp({ db = pool } = {}) {
   const app = express();
+  app.locals.db = db;
 
   const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
     .split(',')
@@ -33,6 +36,8 @@ export function createApp() {
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', service: 'sweety-api' });
   });
+
+  app.use('/api/auth', authRoutes);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Route not found.' });
