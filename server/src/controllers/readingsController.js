@@ -243,6 +243,7 @@ export async function createReading(req, res) {
       [req.user.id, date, slot, value]
     );
 
+    await req.app.locals.reportCache?.invalidateUser(req.user.id);
     res.status(201).json({ reading: serializeReading(result.rows[0]) });
   } catch (error) {
     if (error.code === '23505') {
@@ -322,6 +323,7 @@ export async function updateReading(req, res) {
       [date, slot, value, id, req.user.id]
     );
 
+    await req.app.locals.reportCache?.invalidateUser(req.user.id);
     res.json({ reading: serializeReading(result.rows[0]) });
   } catch (error) {
     if (error.code === '23505') {
@@ -356,5 +358,6 @@ export async function deleteReading(req, res) {
     return;
   }
 
+  await req.app.locals.reportCache?.invalidateUser(req.user.id);
   res.status(204).send();
 }
