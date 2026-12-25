@@ -1,5 +1,6 @@
 import {
   MAX_READINGS_PER_DAY,
+  SLOT_KEYS,
   getDuplicateSlotMessage,
   getSlotLabel,
 } from '../constants/slots.js';
@@ -69,8 +70,27 @@ async function checkDailyConstraints(db, { userId, date, slot, excludeId = null 
   return null;
 }
 
+function parsePositiveInt(raw, fallback, { max = Infinity } = {}) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    return fallback;
+  }
+  const str = String(raw).trim();
+  if (!/^\d+$/.test(str)) return null;
+  const num = Number(str);
+  if (!Number.isSafeInteger(num) || num < 1) return null;
+  return Math.min(num, max);
+}
+
 export async function listReadings(req, res) {
   const db = req.app.locals.db;
+  const page = parsePositiveInt(req.query.page, 1);
+  const limit = parsePositiveInt(req.query.limit, 20, { max: 100 });
+
+  if (!page || !limit) {
+    res.status(400).json({ error: 'page and limit must be positive whole numbers.' });
+    return;
+  }
+
   const conditions = ['user_id = $1'];
   const params = [req.user.id];
 
@@ -83,7 +103,43 @@ export async function listReadings(req, res) {
     conditions.push(`reading_date = $${params.length}`);
   }
 
+  if (req.query.from) {
+    if (!isValidDateString(req.query.from)) {
+      res.status(400).json({ error: 'Invalid from filter. Use YYYY-MM-DD.' });
+      return;
+    }
+    params.push(req.query.from);
+    conditions.push(`reading_date >= $${params.length}`);
+  }
+
+  if (req.query.to) {
+    if (!isValidDateString(req.query.to)) {
+      res.status(400).json({ error: 'Invalid to filter. Use YYYY-MM-DD.' });
+      return;
+    }
+    params.push(req.query.to);
+    conditions.push(`reading_date <= $${params.length}`);
+  }
+
+  if (req.query.slot) {
+    if (!SLOT_KEYS.includes(req.query.slot)) {
+      res.status(400).json({ error: 'Invalid slot filter.' });
+      return;
+    }
+    params.push(req.query.slot);
+    conditions.push(`slot = $${params.length}`);
+  }
+
   const whereClause = conditions.join(' AND ');
+  const countResult = await db.query(
+    `SELECT COUNT(*)::int AS total FROM readings WHERE ${whereClause}`,
+    params
+  );
+  const total = Number(countResult.rows[0]?.total ?? 0);
+  const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+  const offset = (page - 1) * limit;
+
+  const listParams = [...params, limit, offset];
   const result = await db.query(
     `SELECT
        id,
@@ -95,12 +151,21 @@ export async function listReadings(req, res) {
        updated_at
      FROM readings
      WHERE ${whereClause}
-     ORDER BY reading_date DESC, ${SLOT_ORDER_SQL} ASC`,
-    params
+     ORDER BY reading_date DESC, ${SLOT_ORDER_SQL} ASC
+     LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    listParams
   );
 
   res.json({
     readings: result.rows.map(serializeReading),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages,
+      hasNext: page < totalPages,
+      hasPrev: page > 1 && total > 0,
+    },
   });
 }
 

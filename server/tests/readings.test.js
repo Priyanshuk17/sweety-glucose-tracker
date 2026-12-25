@@ -97,11 +97,51 @@ function createFakeReadingsDb() {
         };
       }
 
+      if (normalized.startsWith('SELECT COUNT(*)::int AS total FROM readings WHERE')) {
+        const userId = params[0];
+        let filtered = rows.filter((r) => r.user_id === userId);
+        let idx = 1;
+        if (normalized.includes('reading_date = $')) {
+          const val = params[idx++];
+          filtered = filtered.filter((r) => r.reading_date === val);
+        }
+        if (normalized.includes('reading_date >= $')) {
+          const val = params[idx++];
+          filtered = filtered.filter((r) => r.reading_date >= val);
+        }
+        if (normalized.includes('reading_date <= $')) {
+          const val = params[idx++];
+          filtered = filtered.filter((r) => r.reading_date <= val);
+        }
+        if (normalized.includes('slot = $')) {
+          const val = params[idx++];
+          filtered = filtered.filter((r) => r.slot === val);
+        }
+        return { rows: [{ total: filtered.length }], rowCount: 1 };
+      }
+
       if (normalized.includes('FROM readings WHERE user_id = $1')) {
         const userId = params[0];
-        const dateFilter = normalized.includes('reading_date = $2') ? params[1] : null;
-        const filtered = rows
-          .filter((r) => r.user_id === userId && (!dateFilter || r.reading_date === dateFilter))
+        let filtered = rows.filter((r) => r.user_id === userId);
+        let idx = 1;
+        if (normalized.includes('reading_date = $')) {
+          const val = params[idx++];
+          filtered = filtered.filter((r) => r.reading_date === val);
+        }
+        if (normalized.includes('reading_date >= $')) {
+          const val = params[idx++];
+          filtered = filtered.filter((r) => r.reading_date >= val);
+        }
+        if (normalized.includes('reading_date <= $')) {
+          const val = params[idx++];
+          filtered = filtered.filter((r) => r.reading_date <= val);
+        }
+        if (normalized.includes('slot = $')) {
+          const val = params[idx++];
+          filtered = filtered.filter((r) => r.slot === val);
+        }
+
+        const sorted = filtered
           .sort((a, b) => {
             if (a.reading_date !== b.reading_date) {
               return b.reading_date.localeCompare(a.reading_date);
@@ -109,7 +149,14 @@ function createFakeReadingsDb() {
             return getSlotOrder(a.slot) - getSlotOrder(b.slot);
           })
           .map((r) => ({ ...r, date: r.reading_date }));
-        return { rows: filtered, rowCount: filtered.length };
+
+        if (normalized.includes('LIMIT $')) {
+          const limit = params[idx++];
+          const offset = params[idx++];
+          const paged = sorted.slice(offset, offset + limit);
+          return { rows: paged, rowCount: paged.length };
+        }
+        return { rows: sorted, rowCount: sorted.length };
       }
 
       throw new Error(`Unexpected SQL in fake readings DB: ${normalized}`);
@@ -250,5 +297,51 @@ describe('Readings API', () => {
       .delete(`/api/readings/${id}`)
       .set('Authorization', `Bearer ${user1Token}`);
     expect(deleted.status).toBe(204);
+  });
+
+  it('paginates and filters GET /api/readings', async () => {
+    const dates = ['2026-12-01', '2026-12-02', '2026-12-03'];
+    for (const d of dates) {
+      await request(app)
+        .post('/api/readings')
+        .set('Authorization', `Bearer ${user1Token}`)
+        .send({ date: d, slot: 'morning_fasting', value: 100 });
+      await request(app)
+        .post('/api/readings')
+        .set('Authorization', `Bearer ${user1Token}`)
+        .send({ date: d, slot: 'after_lunch', value: 145 });
+    }
+
+    const page1 = await request(app)
+      .get('/api/readings?page=1&limit=2')
+      .set('Authorization', `Bearer ${user1Token}`);
+    expect(page1.status).toBe(200);
+    expect(page1.body.readings).toHaveLength(2);
+    expect(page1.body.pagination).toEqual({
+      page: 1,
+      limit: 2,
+      total: 6,
+      totalPages: 3,
+      hasNext: true,
+      hasPrev: false,
+    });
+
+    const page3 = await request(app)
+      .get('/api/readings?page=3&limit=2')
+      .set('Authorization', `Bearer ${user1Token}`);
+    expect(page3.body.readings).toHaveLength(2);
+    expect(page3.body.pagination.hasNext).toBe(false);
+    expect(page3.body.pagination.hasPrev).toBe(true);
+
+    const filtered = await request(app)
+      .get('/api/readings?slot=after_lunch&from=2026-12-02&to=2026-12-03')
+      .set('Authorization', `Bearer ${user1Token}`);
+    expect(filtered.body.readings).toHaveLength(2);
+    expect(filtered.body.pagination.total).toBe(2);
+
+    const badParams = await request(app)
+      .get('/api/readings?page=0&limit=abc')
+      .set('Authorization', `Bearer ${user1Token}`);
+    expect(badParams.status).toBe(400);
   });
 });
