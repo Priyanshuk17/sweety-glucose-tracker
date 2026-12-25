@@ -17,6 +17,21 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    container_name: sweety-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - sweety_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   server:
     build:
       context: ./server
@@ -25,16 +40,39 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       PORT: 5000
       NODE_ENV: production
       DATABASE_URL: postgresql://${POSTGRES_USER:-sweety}:${POSTGRES_PASSWORD:-sweety_dev_password}@db:5432/${POSTGRES_DB:-sweety}
+      REDIS_URL: redis://redis:6379
+      REMINDER_CRON: ${REMINDER_CRON:-0 20 * * *}
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production-sweety-jwt-secret}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
       CLIENT_ORIGIN: http://localhost:5173
     ports:
       - "${PORT:-5000}:5000"
     command: ["sh", "-c", "node src/db/migrate.js && node src/server.js"]
+
+  worker:
+    build:
+      context: ./server
+    container_name: sweety-worker
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      server:
+        condition: service_started
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-sweety}:${POSTGRES_PASSWORD:-sweety_dev_password}@db:5432/${POSTGRES_DB:-sweety}
+      REDIS_URL: redis://redis:6379
+      REMINDER_CRON: ${REMINDER_CRON:-0 20 * * *}
+    command: ["node", "src/worker.js"]
 
   client:
     build:
@@ -50,3 +88,4 @@ services:
 
 volumes:
   sweety_pgdata:
+  sweety_redisdata:
