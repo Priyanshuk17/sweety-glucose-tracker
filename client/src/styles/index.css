@@ -514,6 +514,10 @@ p {
   align-items: start;
 }
 
+.dashboard-split .form-grid {
+  grid-template-columns: 1fr;
+}
+
 .date-picker-bar {
   display: flex;
   align-items: center;
