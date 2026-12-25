@@ -21,3 +21,13 @@ CREATE TABLE IF NOT EXISTS readings (
 
 CREATE INDEX IF NOT EXISTS idx_readings_user_date
   ON readings (user_id, reading_date DESC);
+
+CREATE TABLE IF NOT EXISTS reminder_logs (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reminder_date DATE NOT NULL,
+  readings_count INTEGER NOT NULL CHECK (readings_count >= 0 AND readings_count < 4),
+  message TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT unique_reminder_user_date UNIQUE (user_id, reminder_date)
+);
