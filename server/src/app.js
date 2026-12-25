@@ -4,14 +4,21 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import { createReportCache } from './cache/reportCache.js';
 import { pool } from './db/pool.js';
+import { enqueueDailyReminderJob } from './jobs/reminderQueue.js';
 import authRoutes from './routes/authRoutes.js';
 import readingsRoutes from './routes/readingsRoutes.js';
+import remindersRoutes from './routes/remindersRoutes.js';
 import reportsRoutes from './routes/reportsRoutes.js';
 
-export function createApp({ db = pool, reportCache = createReportCache() } = {}) {
+export function createApp({
+  db = pool,
+  reportCache = createReportCache(),
+  enqueueReminderJob = enqueueDailyReminderJob,
+} = {}) {
   const app = express();
   app.locals.db = db;
   app.locals.reportCache = reportCache;
+  app.locals.enqueueReminderJob = enqueueReminderJob;
 
   const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
     .split(',')
@@ -44,6 +51,7 @@ export function createApp({ db = pool, reportCache = createReportCache() } = {})
   app.use('/api/auth', authRoutes);
   app.use('/api/readings', readingsRoutes);
   app.use('/api/reports', reportsRoutes);
+  app.use('/api/reminders', remindersRoutes);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Route not found.' });
