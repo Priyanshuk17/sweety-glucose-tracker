@@ -1,8 +1,30 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Layout } from './components/Layout.jsx';
+import { ProtectedRoute } from './components/ProtectedRoute.jsx';
+import { AuthProvider } from './context/AuthContext.jsx';
+import { DashboardPage } from './pages/DashboardPage.jsx';
+import { LoginPage } from './pages/LoginPage.jsx';
+import { ReadingsPage } from './pages/ReadingsPage.jsx';
+import { RegisterPage } from './pages/RegisterPage.jsx';
+
 export default function App() {
   return (
-    <main>
-      <h1>Sweety</h1>
-      <p>Blood Glucose Tracker — setup complete.</p>
-    </main>
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+
+          <Route element={<ProtectedRoute />}>
+            <Route element={<Layout />}>
+              <Route path="/" element={<DashboardPage />} />
+              <Route path="/readings" element={<ReadingsPage />} />
+            </Route>
+          </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
