@@ -1,0 +1,17 @@
+{
+  "name": "sweety-glucose-tracker",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Sweety - Blood Glucose Tracker (React, Node.js, Express, PostgreSQL)",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "db:migrate": "npm --prefix server run db:migrate",
+    "db:seed": "npm --prefix server run db:seed",
+    "test:server": "npm --prefix server test",
+    "test:client": "npm --prefix client test",
+    "test": "npm --prefix server test && npm --prefix client test",
+    "build:client": "npm --prefix client run build"
+  }
+}
