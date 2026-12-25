@@ -2,14 +2,16 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import { createReportCache } from './cache/reportCache.js';
 import { pool } from './db/pool.js';
 import authRoutes from './routes/authRoutes.js';
 import readingsRoutes from './routes/readingsRoutes.js';
 import reportsRoutes from './routes/reportsRoutes.js';
 
-export function createApp({ db = pool } = {}) {
+export function createApp({ db = pool, reportCache = createReportCache() } = {}) {
   const app = express();
   app.locals.db = db;
+  app.locals.reportCache = reportCache;
 
   const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
     .split(',')

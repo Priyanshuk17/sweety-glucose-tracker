@@ -57,25 +57,17 @@ function buildReportSection(title, startDate, endDate, readings) {
   };
 }
 
-export async function getReports(req, res) {
-  const db = req.app.locals.db;
-  const selectedDate = req.query.date ? String(req.query.date).trim() : getTodayDateString();
-
-  if (!isValidDateString(selectedDate)) {
-    res.status(400).json({ error: 'Please provide a valid date in YYYY-MM-DD format.' });
-    return;
-  }
-
+export async function computeReportsForUser(db, userId, selectedDate) {
   const mtdRange = getMonthToDateRange(selectedDate);
   const prevMonthRange = getPreviousMonthRange(selectedDate);
 
   const [dailyReadings, mtdReadings, monthlyReadings] = await Promise.all([
-    fetchReadingsInRange(db, req.user.id, selectedDate, selectedDate),
-    fetchReadingsInRange(db, req.user.id, mtdRange.startDate, mtdRange.endDate),
-    fetchReadingsInRange(db, req.user.id, prevMonthRange.startDate, prevMonthRange.endDate),
+    fetchReadingsInRange(db, userId, selectedDate, selectedDate),
+    fetchReadingsInRange(db, userId, mtdRange.startDate, mtdRange.endDate),
+    fetchReadingsInRange(db, userId, prevMonthRange.startDate, prevMonthRange.endDate),
   ]);
 
-  res.json({
+  return {
     date: selectedDate,
     daily: buildReportSection('Daily', selectedDate, selectedDate, dailyReadings),
     monthToDate: buildReportSection(
@@ -90,5 +82,41 @@ export async function getReports(req, res) {
       prevMonthRange.endDate,
       monthlyReadings
     ),
-  });
+  };
+}
+
+export async function getReportsWithCache(req, res, targetUserId, selectedDate) {
+  const db = req.app.locals.db;
+  const reportCache = req.app.locals.reportCache;
+
+  if (reportCache?.isEnabled()) {
+    const cached = await reportCache.get(targetUserId, selectedDate);
+    if (cached) {
+      res.set('X-Cache', 'HIT');
+      res.json(cached);
+      return;
+    }
+  }
+
+  const payload = await computeReportsForUser(db, targetUserId, selectedDate);
+
+  if (reportCache?.isEnabled()) {
+    await reportCache.set(targetUserId, selectedDate, payload);
+    res.set('X-Cache', 'MISS');
+  } else {
+    res.set('X-Cache', 'BYPASS');
+  }
+
+  res.json(payload);
+}
+
+export async function getReports(req, res) {
+  const selectedDate = req.query.date ? String(req.query.date).trim() : getTodayDateString();
+
+  if (!isValidDateString(selectedDate)) {
+    res.status(400).json({ error: 'Please provide a valid date in YYYY-MM-DD format.' });
+    return;
+  }
+
+  await getReportsWithCache(req, res, req.user.id, selectedDate);
 }
